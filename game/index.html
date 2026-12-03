@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warung Tycoon — Dari Gerobak Jadi Resto</title>
+<style>
+  :root {
+    --cream: #fff6e3;
+    --ink: #2e2a24;
+    --brown: #7a4a21;
+    --green: #3f6d4e;
+    --gold: #f7c948;
+    --red: #c0392b;
+    --panel: #fffdf6;
+    --line: #e5d9bd;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f3e9d2; color: var(--ink); font-family: "Segoe UI", system-ui, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* ---- top strip: money, day, worth, milestone ---- */
+  #topbar { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: var(--brown); color: #fff; flex: 0 0 auto; }
+  #logo { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; white-space: nowrap; }
+  #logo small { display: block; font-size: 10px; font-weight: 600; color: #f2d8a7; letter-spacing: 2px; }
+  .stat { background: rgba(255,255,255,0.14); border-radius: 10px; padding: 5px 12px; min-width: 130px; }
+  .stat label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #f2d8a7; }
+  .stat b { font-size: 17px; }
+  #milestone { flex: 1; min-width: 180px; }
+  #milestone-label { font-size: 11px; color: #f2d8a7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #milestone-bar { height: 9px; background: rgba(255,255,255,0.25); border-radius: 6px; margin-top: 4px; overflow: hidden; }
+  #milestone-fill { height: 100%; width: 0%; background: var(--gold); border-radius: 6px; }
+  #milestone-pct { font-size: 11px; color: #ffe9a8; }
+  #btn-day { background: var(--gold); border: none; color: #4a2c00; font-weight: 800; font-size: 15px; padding: 10px 18px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  #btn-day:hover:not(:disabled) { background: #ffd94d; }
+  #btn-day:disabled { opacity: 0.45; cursor: default; }
+
+  /* ---- main split: canvas + side panel ---- */
+  #main { display: flex; flex: 1; min-height: 0; }
+  #stage { position: relative; flex: 1 1 auto; min-width: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  #side { flex: 0 0 392px; background: var(--panel); border-left: 2px solid var(--line); overflow-y: auto; padding: 12px; }
+  .panel { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; background: #fff; }
+  .panel h2 { margin: 0 0 8px; font-size: 14px; color: var(--brown); text-transform: uppercase; letter-spacing: 1px; }
+  .hint { font-size: 12px; color: #7a6a52; margin: 6px 0 0; }
+
+  .build-card { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 8px; width: 100%; text-align: left; background: var(--cream); border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; font-family: inherit; color: var(--ink); }
+  .build-card:hover { border-color: var(--brown); }
+  .build-card.selected { border-color: var(--green); background: #eef6e8; box-shadow: 0 0 0 2px #bcd8ae; }
+  .build-icon { font-size: 26px; grid-row: span 2; align-self: center; }
+  .build-name { font-weight: 700; font-size: 14px; }
+  .build-cost { font-weight: 800; color: var(--green); font-size: 14px; }
+  .build-cost.poor { color: var(--red); }
+  .build-stat { font-size: 11px; color: #6b5d45; grid-column: 2 / 4; }
+  .build-desc { font-size: 11px; color: #8a7a5e; grid-column: 2 / 4; }
+  #btn-build { width: 100%; background: var(--green); color: #fff; border: none; font-weight: 800; font-size: 15px; padding: 10px; border-radius: 10px; cursor: pointer; margin-top: 4px; }
+  #btn-build:hover:not(:disabled) { background: #4c8260; }
+  #btn-build:disabled { opacity: 0.45; cursor: default; }
+
+  .price-row { display: flex; gap: 8px; }
+  .price-btn { flex: 1; border: 2px solid var(--line); background: var(--cream); border-radius: 10px; padding: 7px 6px; cursor: pointer; font-family: inherit; color: var(--ink); }
+  .price-btn.selected { border-color: var(--green); background: #eef6e8; }
+  .price-btn b { display: block; font-size: 13px; }
+  .price-btn span { display: block; font-size: 10px; color: #6b5d45; }
+  .price-btn i { display: block; font-size: 10px; color: #8a7a5e; font-style: normal; }
+
+  .staff-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .staff-icon { font-size: 22px; }
+  .staff-name { flex: 1; font-weight: 700; font-size: 13px; }
+  .staff-name i { display: block; font-weight: 400; font-style: normal; font-size: 11px; color: #6b5d45; }
+  .btn-hire, .btn-fire { border: none; border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+  .btn-hire { background: var(--green); color: #fff; }
+  .btn-fire { background: #e8e0cf; color: #6b5d45; }
+  .btn-upgrade { width: 100%; margin-top: 8px; background: var(--gold); border: none; color: #4a2c00; font-weight: 800; font-size: 13px; padding: 9px; border-radius: 10px; cursor: pointer; }
+  .btn-upgrade:disabled { opacity: 0.45; cursor: default; }
+  .note { font-size: 11px; color: #8a7a5e; margin: 6px 0 0; }
+
+  .ledger-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+  .ledger-day { width: 52px; font-weight: 700; }
+  .ledger-bar { flex: 1; display: block; }
+  .ledger-bar i { display: block; height: 7px; border-radius: 4px; margin: 1px 0; }
+  .bar-in { background: var(--green); }
+  .bar-out { background: var(--red); opacity: 0.75; }
+  .ledger-num { width: 92px; text-align: right; font-weight: 700; }
+  .good { color: var(--green); }
+  .bad { color: var(--red); }
+  .ledger-totals { display: flex; gap: 8px; margin-top: 8px; font-size: 12px; }
+  .ledger-totals div { flex: 1; background: var(--cream); border-radius: 8px; padding: 6px 8px; }
+  .ledger-totals label { display: block; font-size: 10px; color: #8a7a5e; text-transform: uppercase; }
+  .ledger-totals b { font-size: 13px; }
+  .empty-note { font-size: 12px; color: #8a7a5e; margin: 4px 0; }
+  #log-list { list-style: none; margin: 0; padding: 0; font-size: 12px; color: #5d5142; max-height: 110px; overflow: hidden; }
+  #log-list li { padding: 3px 0; border-bottom: 1px dashed #efe6cf; }
+
+  /* ---- overlays: title, profit, end ---- */
+  .modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(30, 20, 8, 0.55); z-index: 10; }
+  .modal.hidden { display: none; }
+  .modal-card { background: var(--panel); border-radius: 18px; padding: 26px 30px; width: 520px; max-width: 92%; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,0.35); border: 3px solid var(--gold); }
+  .modal-card h1 { margin: 0 0 6px; font-size: 34px; color: var(--brown); }
+  .modal-card h1 .big { display: block; font-size: 46px; color: var(--green); }
+  .modal-card p { margin: 8px 0; font-size: 14px; color: #5d5142; }
+  .big-btn { background: var(--green); color: #fff; border: none; font-weight: 800; font-size: 18px; padding: 13px 34px; border-radius: 12px; cursor: pointer; margin-top: 12px; }
+  .big-btn:hover { background: #4c8260; }
+  .ghost-btn { background: #e8e0cf; color: #6b5d45; border: none; font-weight: 700; font-size: 14px; padding: 10px 20px; border-radius: 10px; cursor: pointer; margin-top: 12px; margin-left: 8px; }
+  .title-features { text-align: left; font-size: 13px; color: #5d5142; margin: 14px auto 0; max-width: 400px; line-height: 1.7; }
+  .profit-rows { text-align: left; margin: 14px 0; }
+  .profit-rows .row { display: flex; justify-content: space-between; padding: 8px 4px; border-bottom: 1px dashed var(--line); font-size: 15px; }
+  .profit-rows .row b { font-size: 16px; }
+  .profit-rows .row.total b { font-size: 19px; }
+
+  #toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(20px); background: #2e2a24; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 20; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div id="logo">🍜 WARUNG TYCOON<small>DARI GEROBAK JADI RESTO</small></div>
+    <div class="stat"><label>Uang</label><b id="money">Rp 150.000</b></div>
+    <div class="stat"><label>Hari</label><b id="day">Hari 1</b></div>
+    <div class="stat"><label>Kekayaan</label><b id="worth">Rp 150.000</b></div>
+    <div id="milestone">
+      <div id="milestone-label">Target: Warung Tetap</div>
+      <div id="milestone-bar"><div id="milestone-fill"></div></div>
+      <span id="milestone-pct">0%</span>
+    </div>
+    <button id="btn-day" type="button">▶ Jalankan Hari</button>
+  </header>
+
+  <div id="main">
+    <div id="stage">
+      <canvas id="game" aria-label="Warung Tycoon: bangun warung makan di enam plot, layani pelanggan, dan jadi taipan kuliner"></canvas>
+      <div id="toast" role="status"></div>
+
+      <div id="title-modal" class="modal">
+        <div class="modal-card">
+          <h1>🍜 WARUNG<span class="big">TYCOON</span></h1>
+          <p><b>Dari satu gerobak sate jadi kerajaan kuliner.</b><br>
+          Bangun warung di 6 plot Jalan Kuliner, atur harga menu, rekrut koki &amp; pelayan,
+          dan raih kekayaan <b>Rp 1.000.000</b> sebelum modalmu habis.</p>
+          <div class="title-features">
+            🛒 4 jenis bangunan — Gerobak, Warung, Kedai Kopi, Resto<br>
+            💰 Atur harga menu &amp; gaji karyawan setiap hari<br>
+            📈 Buku kas harian: pemasukan, pengeluaran, laba bersih<br>
+            🏆 Milestone: Warung Tetap → Juragan Kecil → Bos Kuliner → Taipan
+          </div>
+          <button id="btn-start" class="big-btn" type="button">▶ MULAI BERDAGANG</button>
+          <p class="hint">Klik plot untuk membangun · Spasi = jalankan hari · 1–6 = pilih plot</p>
+        </div>
+      </div>
+
+      <div id="profit-modal" class="modal hidden">
+        <div class="modal-card">
+          <h1 id="profit-title">Laporan Hari 1</h1>
+          <p id="profit-customers">0 pelanggan dilayani</p>
+          <div class="profit-rows">
+            <div class="row"><span>💰 Pemasukan</span><b id="profit-in" class="good">Rp 0</b></div>
+            <div class="row"><span>🧾 Pengeluaran (gaji + perawatan)</span><b id="profit-out" class="bad">Rp 0</b></div>
+            <div class="row total"><span>📈 Laba bersih</span><b id="profit-net">Rp 0</b></div>
+          </div>
+          <p id="profit-note"></p>
+          <button id="profit-next" class="big-btn" type="button">Lanjut →</button>
+        </div>
+      </div>
+
+      <div id="end-modal" class="modal hidden">
+        <div class="modal-card">
+          <h1 id="end-title">🏆 TAIPAN WARUNG!</h1>
+          <p id="end-text"></p>
+          <button id="end-restart" class="big-btn" type="button">🔄 Main Lagi</button>
+          <button id="end-close" class="ghost-btn" type="button">Lihat Warung</button>
+        </div>
+      </div>
+    </div>
+
+    <aside id="side">
+      <section class="panel">
+        <h2>🏗️ Bangun Usaha</h2>
+        <div id="build-list"></div>
+        <p id="build-hint" class="hint"></p>
+        <button id="btn-build" type="button">Pilih plot dulu</button>
+      </section>
+
+      <section class="panel">
+        <h2>💲 Harga Menu</h2>
+        <div id="price-list" class="price-row"></div>
+      </section>
+
+      <section class="panel">
+        <h2>🧑‍🍳 Karyawan &amp; Upgrade</h2>
+        <p id="staff-hint" class="hint"></p>
+        <div id="staff-list"></div>
+        <p id="upkeep-note" class="note"></p>
+      </section>
+
+      <section class="panel">
+        <h2>📊 Buku Kas — 7 Hari Terakhir</h2>
+        <div id="ledger-bars"></div>
+        <div class="ledger-totals">
+          <div><label>Total masuk</label><b id="ledger-total-in">Rp 0</b></div>
+          <div><label>Total keluar</label><b id="ledger-total-out">Rp 0</b></div>
+          <div><label>Pelanggan</label><b id="ledger-customers">0</b></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>📝 Kabar Warung</h2>
+        <ul id="log-list"></ul>
+      </section>
+    </aside>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
